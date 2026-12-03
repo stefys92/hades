@@ -1,7 +1,8 @@
 
 async function webLookup(q,signal){
- if(!navigator.onLine)return null;
- const get=async(url)=>{const r=await fetch(url,{signal:AbortSignal.any([signal,AbortSignal.timeout(9000)])});if(!r.ok)throw Error('HTTP '+r.status);return r.json()};
+ if(!navigator.onLine)return /\b(meteo|temperatura|gradi|oggi|attuale|notizie|prezzo)\b/i.test(q)?{answer:'Sei offline: non posso verificare informazioni aggiornate.'}:null;
+ const get=async(url)=>{const r=await fetch(url,{signal:signal && typeof AbortSignal.any==='function'?AbortSignal.any([signal,AbortSignal.timeout(9000)]):signal});if(!r.ok)throw Error('HTTP '+r.status);return r.json()};
+ if(/^(?:come ti chiami|chi sei|chi ti ha creato|quando sei nato|quando sei nata)[?!.]*$/i.test(q.trim()))return null;
  const weather=/\b(meteo|temperatura|gradi|piove|tempo\s+fa)\b/i.test(q);
  if(weather){
   const city=q.match(/(?:\ba\b|\bad\b|\bin\b|\bdi\b|\bper\b)\s+([^?!.]+?)(?:\s+(?:oggi|adesso|ora|attualmente|domani))?[?!.]*$/i)?.[1]?.trim();
