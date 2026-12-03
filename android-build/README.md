@@ -1,0 +1,2 @@
+# HADES Android
+Il workflow GitHub Actions costruisce un APK di debug installabile. Scaricare HADES-Android dagli Artifacts del run riuscito, estrarre app-debug.apk e installarlo. I personaggi e la grafica Three.js sono inclusi nell'APK, senza CDN. La chat IA richiede ancora un endpoint HTTPS compatibile e configurato. La sintesi vocale e il microfono dipendono da Android WebView; non è inclusa un'IA offline. Per Quest AR usare il browser WebXR, non questo APK.
