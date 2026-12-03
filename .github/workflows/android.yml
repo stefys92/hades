@@ -30,6 +30,7 @@ jobs:
       - run: node prepare.mjs
       - run: npx cap add android
       - run: npx cap sync android
+      - run: node icon.mjs
       - name: Set APK version
         run: |
           VERSION=$(node -p "require('./package.json').version")
