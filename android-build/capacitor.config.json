@@ -1,6 +1,6 @@
 {
-  "appId": "io.hades.assistant",
-  "appName": "HADES",
+  "appId": "io.hades.lite",
+  "appName": "HADES Lite",
   "webDir": "www",
   "server": {
     "androidScheme": "https"
