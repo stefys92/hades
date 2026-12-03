@@ -8,6 +8,9 @@ on:
       - 'index.html'
       - 'app.js'
       - 'scene.js'
+      - 'updates.js'
+permissions:
+  contents: write
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -27,8 +30,38 @@ jobs:
       - run: node prepare.mjs
       - run: npx cap add android
       - run: npx cap sync android
+      - name: Set APK version
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          sed -i -E "s/versionCode [0-9]+/versionCode $GITHUB_RUN_NUMBER/;s/versionName \"[^\"]+\"/versionName \"$VERSION\"/" android/app/build.gradle
       - run: chmod +x android/gradlew && cd android && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: HADES-Android
+          name: HADES-Android-test
           path: android-build/android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Sign stable APK and publish
+        env:
+          HADES_KEYSTORE: ${{ secrets.HADES_KEYSTORE_BASE64 }}
+          HADES_STORE_PASSWORD: ${{ secrets.HADES_STORE_PASSWORD }}
+          HADES_KEY_ALIAS: ${{ secrets.HADES_KEY_ALIAS }}
+          HADES_KEY_PASSWORD: ${{ secrets.HADES_KEY_PASSWORD }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$HADES_KEYSTORE" ] || [ -z "$HADES_STORE_PASSWORD" ] || [ -z "$HADES_KEY_ALIAS" ] || [ -z "$HADES_KEY_PASSWORD" ]; then
+            echo "Signing secrets missing: only test artifact produced."
+            exit 0
+          fi
+          VERSION=$(node -p "require('./package.json').version")
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "Version already released; increment package and HTML version for the next release."
+            exit 0
+          fi
+          echo "$HADES_KEYSTORE" | base64 -d > "$RUNNER_TEMP/hades.jks"
+          trap 'rm -f "$RUNNER_TEMP/hades.jks"' EXIT
+          cd android
+          ./gradlew assembleRelease
+          BT=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          "$BT/zipalign" -f -p 4 app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
+          "$BT/apksigner" sign --ks "$RUNNER_TEMP/hades.jks" --ks-key-alias "$HADES_KEY_ALIAS" --ks-pass env:HADES_STORE_PASSWORD --key-pass env:HADES_KEY_PASSWORD --out "$RUNNER_TEMP/HADES.apk" "$RUNNER_TEMP/aligned.apk"
+          "$BT/apksigner" verify "$RUNNER_TEMP/HADES.apk"
+          gh release create "v$VERSION" "$RUNNER_TEMP/HADES.apk" --title "HADES $VERSION" --generate-notes --target "$GITHUB_SHA"
