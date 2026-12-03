@@ -1,5 +1,7 @@
 const CDN='https://cdn.jsdelivr.net/npm/@wllama/wllama@3.5.1/esm/';
-const MODEL='https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf';
+const LITE='https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf';
+const BETTER='https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf';
+const MODEL=(navigator.deviceMemory>=8&&!/Android|iPhone|iPad/i.test(navigator.userAgent))?BETTER:LITE;
 let engine, pending, busy=false;
 export async function replyLocal(messages,progress=()=>{}){
  if(busy)throw Error('Generazione precedente ancora in corso');busy=true;
@@ -10,7 +12,7 @@ export async function replyLocal(messages,progress=()=>{}){
  engine=await pending;
  }
  progress('Clippy pensa — IA locale');
- const result=await engine.createChatCompletion({messages:messages.map(m=>({role:m.role,content:String(m.content).slice(0,480)})),max_tokens:112,temperature:.65,top_p:.9,stream:false});
+ const result=await engine.createChatCompletion({messages:messages.map(m=>({role:m.role,content:String(m.content).slice(0,480)})),max_tokens:160,temperature:.25,top_p:.9,stream:false});
  const answer=typeof result==='string'?result:result?.choices?.[0]?.message?.content;
  if(!answer?.trim())throw Error('Il modello non ha prodotto testo');
  return answer.trim();
