@@ -1,1 +1,24 @@
-let pipe;self.onmessage=async({data})=>{try{if(!pipe){self.postMessage({type:'progress',text:'Caricamento motore IA Lite'});const {pipeline,env}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.min.js');env.allowLocalModels=false;env.useBrowserCache=true;env.backends.onnx.wasm.numThreads=1;env.backends.onnx.wasm.proxy=false;pipe=await pipeline('text-generation','onnx-community/Qwen2.5-0.5B-Instruct-ONNX-MHA',{device:'wasm',dtype:'q4',progress_callback:p=>{if(p.status==='progress')self.postMessage({type:'progress',text:'Download IA Lite: '+Math.round(p.progress||0)+'%'});}});}self.postMessage({type:'progress',text:'IA locale: elaborazione'});const messages=data.messages.map(m=>({role:m.role,content:String(m.content).slice(0,600)}));if(messages[0]?.role==='system')messages[0].content='Sei un assistente amichevole. Rispondi alla domanda in italiano con frasi complete, senza ripetere semplicemente le parole dell’utente. '+messages[0].content;const out=await pipe(messages,{max_new_tokens:128,do_sample:true,temperature:0.65,top_p:0.9,repetition_penalty:1.12,return_full_text:false});const g=out[0].generated_text;const answer=Array.isArray(g)?g.at(-1).content:g;if(typeof answer!=='string'||!answer.trim())throw Error('Risposta vuota');self.postMessage({type:'answer',text:answer});}catch(e){self.postMessage({type:'error',text:e.message||String(e)});}};
+// Local GGUF inference using wllama (MIT), based on llama.cpp.
+const CDN='https://cdn.jsdelivr.net/npm/@wllama/wllama@3.5.1/esm/';
+const MODEL='https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf';
+let engine=null, busy=false;
+const progress=text=>self.postMessage({type:'progress',text});
+self.onmessage=async({data})=>{
+ if(busy)return;busy=true;
+ try{
+  if(!engine){
+   progress('Avvio llama.cpp locale');
+   const {Wllama}=await import(CDN+'index.js');
+   const instance=new Wllama({default:CDN+'wasm/wllama.wasm'});
+   await instance.loadModelFromUrl(MODEL,{n_threads:1,n_gpu_layers:0,n_ctx:768,n_batch:64,progressCallback:({loaded,total})=>progress('Download modello GGUF: '+(total?Math.round(loaded/total*100)+'%':Math.round(loaded/1048576)+' MB'))});
+   engine=instance;
+  }
+  progress('Clippy pensa — llama.cpp locale');
+  const history=data.messages.filter(m=>['user','assistant','system'].includes(m.role)).map(m=>({role:m.role,content:String(m.content).slice(0,480)}));
+  const result=await engine.createChatCompletion({messages:history,max_tokens:112,temperature:0.65,top_p:0.9,stream:false});
+  const answer=result?.choices?.[0]?.message?.content?.trim();
+  if(!answer)throw Error('Il modello non ha prodotto testo');
+  self.postMessage({type:'answer',text:answer});
+ }catch(e){engine=null;self.postMessage({type:'error',text:e?.message||String(e)});}
+ finally{busy=false;}
+};
