@@ -9,6 +9,8 @@ on:
       - 'app.js'
       - 'scene.js'
       - 'updates.js'
+      - 'local-worker.js'
+      - 'sw.js'
 permissions:
   contents: write
 jobs:
@@ -52,9 +54,9 @@ jobs:
       - name: Test installation on Android emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: 30
           arch: x86_64
-          script: adb install -r android-build/android/app/build/outputs/apk/debug/app-debug.apk
+          script: adb install -r android-build/android/app/build/outputs/apk/debug/app-debug.apk && adb shell am start -W -n io.hades.lite/.MainActivity
       - uses: actions/upload-artifact@v4
         with:
           name: HADES-Android-test
