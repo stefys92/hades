@@ -10,6 +10,7 @@ on:
       - 'scene.js'
       - 'updates.js'
       - 'local-worker.js'
+      - 'local-engine.js'
       - 'sw.js'
 permissions:
   contents: write
